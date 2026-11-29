@@ -15,7 +15,7 @@
 # buggy snapshot. It never uses the answer key.
 #
 # RUN_ID = 'ma_pilot' -> runs only the 5 PILOT bugs (to measure cost and check the code).
-# RUN_ID = 'ma_run1' / 'ma_run2' / 'ma_run3' -> runs all 51 hard bugs.
+# RUN_ID = 'ma_run' (run 1 was stored under this name, without the 1) / 'ma_run2' / 'ma_run3' -> runs all 51 hard bugs.
 # Resumable: finished bugs are skipped (one state file per bug in Drive).
 import subprocess, sys
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'javalang'], check=True)
