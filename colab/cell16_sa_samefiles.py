@@ -2,8 +2,8 @@
 # Needs Cell 1 (settings) and Cell 4 (Gemini client: call_model, parse_json).
 # Why: the team may read up to 6 files, the single agent only 3. This control gives the
 # single agent's step 2 (same prompt as Cell 13) the union of files that the team chose
-# for the same bug in the same team run. Then both see identical code, so a remaining
-# difference comes from the team's reasoning, not from reading more files.
+# for the same bug in the same team run, so both read the same FILES. (Not fully equal information: the team's
+# orchestrator can also supply the body of any named method from the whole project - see README, finding 3.)
 # One SA-sameFiles run per finished team run; team runs that are not complete are skipped.
 # Resumable: bugs already done are skipped.
 import csv, gzip, json, time
