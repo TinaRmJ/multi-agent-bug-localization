@@ -7,65 +7,80 @@ advisor: Dr. Ali Asghar Pourhaji Kazem).
 The thesis asks whether a **team of LLM agents with different roles** (Trace Interpreter, Static Code Inspector,
 Hypothesis Formulator, Verifier and an Adversarial Critic that debates with the Verifier) localizes the faulty
 **method** of a Java bug better than a **single LLM agent**, on real bugs from [Defects4J](https://github.com/rjust/defects4j).
+The main study uses `gemini-3.5-flash`; all key comparisons were repeated with a second model family,
+OpenAI's open-weight `gpt-oss-120b`, including a pre-registered replication on 100 new bugs.
 
 ## Main findings
 
-1. **Solvable without code.** Without seeing *any* source code (only the failing test's name, its code and the stack trace), the
-   model localized **81% (Top-5)** of 268 public Defects4J bugs (stable over three runs: 81.0%, 82.1%, 81.3%). For 68% of these the failing test or its stack
-   trace names the faulty method (the test gives the answer away); the other 70 bugs (26% of all) were found with
-   no such clue, which points to memorization of the public benchmark ([`results/clue_analysis.md`](results/clue_analysis.md)). All main experiments therefore use the
-   **51 "hard" bugs** that the model could *not* localize without code.
-2. **Team vs. single agent (51 hard bugs, 3 runs each, bug-level paired tests).** The team is slightly better at
-   Top-1 (56.9% vs 52.9%; 5 vs 1 discordant bugs, exact McNemar p = 0.22). **No comparison in this study is
-   statistically significant**; with 51 bugs the sample cannot detect small differences, which is not the same as
-   showing that the methods are equal. Findings 3-6 are therefore *tendencies*, not proven effects.
-3. **The small gain appears to come mostly from file selection.** A single agent given *the same files the team
-   chose* (SA-sameFiles) performs about like the team (Top-1 56.2% vs 56.9%, 3 vs 1 discordant bugs, p = 0.63) at
-   less than half the cost. Caveat: this control is not fully equal-information, because the team's orchestrator can
-   also fetch the body of any *named* method from the whole project (e.g. Cli-14, whose faulty file the team never
-   read), while SA-sameFiles sees only the chosen files.
-4. **Verification and debate show no measurable benefit.** The ranking before verification is as good as after it,
-   and the debate changes many rankings with no net effect on accuracy.
-5. **Information is lost inside the team.** Some agent named a correct method in ~72% of the bugs, but the final
-   answer contained it in only ~64%. In 6 cases the Critic proposed the correct method and was overruled.
-6. **Top-5 mostly measures list length.** The prompts allow *up to* 5 methods, but the systems return on average
-   about 1.8 (SA), 1.5 (MA-coop) and 2.3 (MA-debate), and no correct method was ever found at rank 4 or 5, so Top-3 =
-   Top-5 everywhere. SA-budget (rank voting over 3 SA runs) has the highest Top-5 (74.5%) mainly because merging three
-   lists gives a longer list: its Top-5 equals the share of bugs found in at least one of the 3 SA runs (38/51). The
-   same count for the team runs is 38 (MA-coop) and 39 (MA-debate), and SA-budget does not improve Top-1 (52.9%).
-   Top-1 is the most meaningful metric in this study.
+1. **Solvable without code.** Without seeing *any* source code (only the failing test's name, its code and the stack
+   trace), Gemini localized **81% (Top-5)** of 268 public Defects4J bugs (stable over three runs: 81.0%, 82.1%, 81.3%);
+   gpt-oss-120b localized 62% of the same bugs and 49% of all 812 usable Defects4J bugs. When the test or stack trace
+   names the faulty method, both models find it (94% vs 90%); the difference between the models lies in the bugs
+   without such a clue (62% vs 23%), which is consistent with memorization of the public benchmark
+   ([`results/clue_analysis.md`](results/clue_analysis.md)). All main experiments therefore use **no-code-filtered
+   "hard" bugs** that the model could *not* localize without code.
+2. **Team vs. single agent - the same small, non-significant tendency everywhere.**
+   - Gemini, 51 hard bugs, 3 runs each: team 56.9% vs single agent 52.9% Top-1 (5 vs 1 discordant bugs, exact McNemar p = 0.22).
+   - gpt-oss-120b, **100 new hard bugs** (random sample with a fixed seed, drawn before any run, not used in the main
+     study), 3 runs each: team 43.0% vs single agent 39.0% Top-1 (6 vs 3, p = 0.51); the team was ahead in every run.
+   - **No comparison between a team and its own single agent is statistically significant.** With 51 or 100 bugs the
+     exact McNemar test (alpha 0.05, power 80%) can only detect differences of roughly 8-16 points; a 4-point
+     difference would need about 400-800 bugs. The results therefore do not show that the configurations are equal;
+     the confidence intervals only exclude large advantages of the team.
+3. **The small gain appears to be associated with file selection.** A single agent given *the same files the team
+   chose* (SA-sameFiles) reaches most of the team's accuracy: Gemini 56.2% vs team 56.9% Top-1; gpt-oss on the 100 new
+   bugs 41.7% vs team 43.0% (single agent alone 39.0%), and the same Top-5 as the team (64.0%). Caveat: not a full
+   equal-information control, because the team's orchestrator can also fetch the body of any *named* method from the
+   whole project.
+4. **Verification and debate show no measurable benefit** for either model: the debate changes many rankings
+   (up to 235 of 300) with no net effect at Top-1 (e.g. 21 gains, 21 losses). Only 3-9% of the Critic's proposed
+   alternatives are correct, also with a Critic from another model family; the Verifier's model decides how the debate
+   behaves (Gemini rarely changes its answer, gpt-oss changes it easily).
+5. **The model matters far more than the coordination.** All-Gemini team vs all-gpt-oss team on the same 51 bugs:
+   55.6% vs 31.4% Top-1 (16 vs 2 discordant bugs, p = 0.001). A mixed team (Gemini as Trace Interpreter and Critic,
+   gpt-oss in the other roles) lifted the gpt-oss team clearly but did not beat the Gemini single agent.
+6. **Where bugs are lost.** Stage by stage, the team loses bugs mainly between reading the faulty file and naming the
+   faulty method (7-9 bugs) and between the final top-5 list and rank 1; hypotheses, verification and debate each
+   change the number of bugs with a correct candidate by at most three.
+7. **Top-5 partly measures list length.** Gemini returns about 1.5-2.3 methods per answer (Top-3 = Top-5 everywhere),
+   gpt-oss about 4. Top-1 is the most meaningful metric in this study.
+8. **When to trust the answer.** If at least 5 of 6 independent runs agree on the same top-1 method, it was correct
+   75% of the time (16% otherwise) - exploratory, 51 bugs.
 
-| Configuration (51 hard bugs) | Runs | Top-1 | Top-5 | MRR | Found in >= 1 run | Mean list length | Relative cost |
-|---|---|---|---|---|---|---|---|
-| Single agent (SA) | 3 | 52.9% | 60.8% | 0.565 | 38/51 | ~1.8 | 1.00 |
-| SA-budget (rank vote of 3 SA runs) | 1 | 52.9% | 74.5% | 0.624 | 38/51 | longer (merged) | 3.00 |
-| SA-sameFiles (SA reads the team's files) | 3 | 56.2% | 64.1% | 0.598 | 37/51 | | 1.45 |
-| Multi-agent, cooperative (MA-coop) | 3 | 56.9% | 62.1% | 0.593 | 38/51 | ~1.5 | 3.35 |
-| Multi-agent, with debate (MA-debate) | 3 | 55.6% | 64.1% | 0.592 | 39/51 | ~2.3 | 3.35 |
+| Configuration | Bugs | Runs | Top-1 | Top-5 | MRR |
+|---|---|---|---|---|---|
+| Gemini single agent (SA) | 51 | 3 | 52.9% | 60.8% | 0.565 |
+| Gemini SA-budget (rank vote of 3 SA runs) | 51 | 1 | 52.9% | 74.5% | 0.624 |
+| Gemini SA-sameFiles | 51 | 3 | 56.2% | 64.1% | 0.598 |
+| Gemini team, cooperative (MA-coop) | 51 | 3 | 56.9% | 62.1% | 0.593 |
+| Gemini team, with debate (MA-debate) | 51 | 3 | 55.6% | 64.1% | 0.592 |
+| gpt-oss SA / team (coop / debate) | 51 | 1 | 37.3% / 33.3% / 31.4% | 56.9% / 52.9% / 47.1% | 0.445 / 0.410 / 0.386 |
+| Mixed team (coop / debate) | 51 | 1 | 45.1% / 47.1% | 62.7% / 68.6% | 0.525 / 0.559 |
+| gpt-oss SA, 100 new bugs | 100 | 3 | 39.0% | 59.3% | 0.468 |
+| gpt-oss SA-sameFiles, 100 new bugs | 100 | 3 | 41.7% | 64.0% | 0.500 |
+| gpt-oss team coop / debate, 100 new bugs | 100 | 3 | 43.0% / 43.0% | 64.0% / 63.0% | 0.515 / 0.513 |
 
-"Found in >= 1 run" = bugs with a correct method in the top 5 of at least one of the 3 runs (`colab/cell22_robustness.py`).
+Full statistics: [`results/analysis_report.md`](results/analysis_report.md) (Gemini main study),
+[`results/cross_model_cell34.md`](results/cross_model_cell34.md) (other models, mixed team, critic replay),
+[`results/replication_cell35.md`](results/replication_cell35.md) (100 new bugs),
+[`results/validation_cell37.md`](results/validation_cell37.md) (answer-key check, stage-by-stage recall, re-runs).
 
-Relative cost = input tokens + 6 x output/thinking tokens, single agent = 1 (the factor 6 is the Vertex AI list-price
-ratio for Gemini 3.5 Flash: USD 9.00 per 1M output tokens, including thinking, vs USD 1.50 per 1M input tokens).
-Full statistics are in
-[`results/analysis_report.md`](results/analysis_report.md).
-
-![Where bugs are lost](results/figures/fig_funnel.png)
-![Accuracy versus cost](results/figures/fig_accuracy_cost.png)
+![Single agent vs team across models and bug sets](results/figures/fig_replication_top1.png)
+![Where bugs are lost, by model](results/figures/fig_funnel_crossmodel.png)
+![Accuracy versus cost](results/figures/fig_accuracy_cost_v2.png)
 
 ## Contributions
 
 1. **A role-based multi-agent framework for method-level bug localization** (Trace Interpreter, Code Inspector,
    Hypothesis Formulator, Verifier, Adversarial Critic) with a deterministic orchestrator, evaluated as a cooperative
    variant and a debate variant on real Defects4J bugs.
-2. **A contamination-aware evaluation.** A no-code control on 268 bugs shows how much of the benchmark the model can
-   solve from the test alone; the main comparison uses only the 51 bugs it cannot.
-3. **Controls that separate the ingredients of the team**: the same files given to a single agent (SA-sameFiles), the
-   ranking before verification (MA-hyp) and before the debate (MA-coop), and a cost-matched ensemble (SA-budget).
-4. **An analysis of which ingredients matter**: the tendencies point to file selection (rather than verification or
-   debate) as the useful part of the team, show that correct answers are lost inside the team, and show that Top-5
-   is limited by short answer lists. Reported with bug-level paired statistics and token costs; none of the
-   differences is statistically significant with 51 bugs.
+2. **A contamination-aware evaluation.** A no-code control shows how much of the benchmark a model can solve from the
+   test alone (two models, up to 812 bugs); comparisons use only no-code-filtered bugs.
+3. **Controls that separate the ingredients of the team**: SA-sameFiles, the ranking before verification (MA-hyp) and
+   before the debate (MA-coop), a cost-matched ensemble (SA-budget), a Critic from another model family and a mixed
+   team.
+4. **Replication** with a second model family and on a pre-registered sample of 100 new bugs, with a power/sensitivity
+   analysis, bug-level paired statistics, project-level robustness checks and token costs.
 
 ## How it works
 
@@ -84,6 +99,9 @@ flowchart LR
     SB --> E
     MA --> E
     SF --> E
+    P["All 812 usable Defects4J bugs<br/>17 projects"] --> Q["No-code control with gpt-oss<br/>412 hard"]
+    Q --> R["Random sample of 100 new hard bugs<br/>(fixed seed, before any run)"]
+    R --> E2["gpt-oss: SA x3, team x3,<br/>SA-sameFiles x3"]
 ```
 
 The multi-agent team (one bug):
@@ -107,64 +125,52 @@ flowchart TD
     T -.-> C
 ```
 
-All agents use the same model and settings. The orchestrator never uses the answer key.
+Within a configuration all agents use the same model and settings (except the mixed team and the critic replay).
+The orchestrator never uses the answer key. The Critic sees the code of the ranked methods only.
 
 ## Setup used
 
-- Model: `gemini-3.5-flash` through Google Cloud Vertex AI (`google-genai` SDK 2.12.1), temperature 1.0,
-  JSON output; the same model and settings for every agent and configuration.
-- Benchmark: Defects4J (Java 11 version), 268 bugs from 11 projects -> 51 hard bugs after the no-code filter.
+- Models: `gemini-3.5-flash` through Google Cloud Vertex AI (`google-genai` SDK 2.12.1), temperature 1.0, JSON output;
+  `openai/gpt-oss-120b-maas` through the OpenAI-compatible Vertex AI endpoint (temperature 1.0, JSON mode off,
+  tolerant parser). Prompts were written once and used unchanged for both models.
+- Benchmark: Defects4J (Java 11 version). Main study: 268 bugs from 11 projects -> 51 hard bugs. Extension: all 812
+  usable bugs of 17 projects -> 412 hard for gpt-oss -> random sample of 100.
 - Evaluation at method level: a prediction is correct if the file name and method name match a method changed by
-  the developer's fix (answer key built from the Defects4J patches with a Java parser). Metrics: Top-1/3/5, MRR,
-  file recall, tokens, latency. Statistics use the bug as the unit (exact McNemar, Wilcoxon, bootstrap 95% CI).
-- Experiments ran between 2026-11-10 and 2026-11-25 in Google Colab. Total cost about EUR 85 of Google Cloud credit.
-- All results come from one model; they may not transfer to other LLMs.
+  the developer's fix (answer key built from the Defects4J patches with a Java parser; it agrees with the official
+  Defects4J lists of modified classes for all 812 bugs). Metrics: Top-1/3/5, MRR, file recall, tokens, latency.
+  Statistics use the bug as the unit (exact McNemar on majority outcomes, Wilcoxon, bootstrap 95% CI, project-level
+  checks). API or format errors are never counted as misses: the bug is run again.
+- Experiments ran between 2026-11-10 and 2026-12-04 in Google Colab. Total cost about EUR 118 of Google Cloud
+  free-trial credit (list-price estimates in the cells), of which about EUR 19 for the experiments with gpt-oss.
 
 ## Limitations
 
-- **51 hard bugs**: enough to show the direction of effects, too few to detect small differences. "Not significant"
-  here means the sample cannot show a small difference, not that the configurations are equal.
-- **One model** (gemini-3.5-flash), **one language and benchmark** (Java, Defects4J); results may not transfer.
-- **The hard set** was chosen with one no-code run at temperature 1.0. Two repeated runs (`cell20_control_reruns.py`)
-  found 14 of the 51 bugs at least once without code. On the 37 bugs unsolved in all three runs, accuracies drop by
-  4-9 points; no comparison becomes significant and the Top-1 order is unchanged, but at Top-5 MA-coop falls slightly
-  below SA (55.0% vs 55.9%; majority outcome 5/5). Computed by `colab/cell22_robustness.py`. The set is "hard for this
-  model", not hard in general.
-- **Pilot bugs inside the test set**: the 5 bugs of the multi-agent pilot (Chart-15, Cli-14, Closure-12, Jsoup-2,
-  Lang-9) are part of the 51. The pilot was used only to check the code and measure cost; no prompt or code was
-  changed after it, and the pilot run itself is not part of any reported result.
-- **Proposal vs. study**: the approved proposal also listed Tarantula and other LLMs (GPT-4, LLaMA-3, DeepSeek-Coder);
-  without a paid API budget for them or a GPU, only Gemini and Ochiai (27 bugs) were evaluated.
-- **Answer key** derived automatically from the developers' patches; method names are matched without overloads.
+- **Sample size**: 51 and 100 hard bugs can only detect differences of roughly 8-16 points; "not significant" does not
+  mean "equal".
+- **Two model families**, **one language and benchmark** (Java, Defects4J); the mixed team and the critic replay were
+  run once each; prompts were not tuned per model.
+- **The hard set** was chosen with one no-code run at temperature 1.0. Two repeated runs found 14 of the 51 bugs at
+  least once without code; on the 37 bugs unsolved in all three runs no comparison becomes significant and the Top-1
+  order is unchanged (`colab/cell22_robustness.py`). "Hard" means hard for that model.
+- **SA-sameFiles** is not a full equal-information control (project-wide method-body tool of the team).
+- **Pilot bugs inside the test set**: the 5 bugs of the multi-agent pilot are part of the 51; no prompt or code was
+  changed after the pilot, and the pilot run is not part of any reported result.
+- **Proposal vs. study**: the proposal listed Tarantula and GPT-4 / LLaMA-3 / DeepSeek-Coder; without a paid API
+  budget or a GPU, Gemini, gpt-oss-120b and Ochiai (27 bugs with public coverage data) were evaluated.
+- **Answer key**: method names are matched without overloads; the fixed method is taken as the faulty method.
 - **Inputs**: only the first failing test is used; stack traces are cut at 8,000 characters.
-- **Reproducibility**: a hosted API model can change over time; temperature 1.0 is handled with 3 runs per configuration,
+- **Reproducibility**: hosted API models can change; temperature 1.0 is handled with 3 runs per main configuration,
   and all raw model outputs are published so every analysis can be repeated without model calls.
-- **SBFL baseline** (Ochiai) was planned but not run.
-
-## Notes on the data
-
-- **Bug selection**: Lang and Math: the first 20 active bugs whose fix changes a method (Lang-2/18 deprecated, Math-12
-  only changes a class declaration). Other projects: the first N active bugs, fixed before any model run (all active
-  bugs of the smaller projects - Chart 26, Time 26, Gson 18, Csv 16, JacksonCore 26 - and the first 30 of Cli,
-  Compress, Jsoup and 40 of Closure) = 242 bugs; 14 were excluded (12 without any change inside a method, 2 whose
-  patch did not match the buggy source) -> 228 + 40 = 268.
-- **Inputs of the 40 Lang/Math bugs** were prepared before the Colab cells (they also contain the source files, keys
-  `files` / `files_source`); `inputs/` in `data/raw_outputs.zip` holds them as used.
-- **`control_results_new_run1.csv`** starts with 228 rows with status `error` ("call_model is not defined": the cell
-  was first started before the model client cell). They were re-run; only `ok` rows are used everywhere.
-- **File-name normalisation**: Cells 14-19 cut file names at `$` (inner classes), Cells 12, 13 and 20 do not; for
-  Gson's `$Gson$Types.java` the cut gives an empty name. An independent re-check of the raw outputs found that this
-  did not change any reported result; the code is kept as it was run.
-- **Cell 18** uses the Top-1/Top-5 means from Cell 15's report (copied into the cell).
 
 ## Repository layout
 
 ```
 colab/   the Colab cells, in the order they were run (paste each "=== Cell N" block into its own cell)
-data/    ground_truth_all.csv (answer key of all 268 bugs: file, method, changed line),
-         ground_truth_v2.csv (the 40 Lang/Math pilot bugs only), hard_bugs.csv (the 51 hard bugs),
-         raw_outputs.zip (every model answer, the full team transcripts, usage logs and the model inputs)
-results/ analysis_report.md (all tables and tests), extra_analyses.md, error_analysis_excerpts.md, figures/
+data/    ground_truth_all.csv (answer key of the 268 main-study bugs), ground_truth_v2.csv (40 pilot bugs),
+         hard_bugs.csv (the 51 hard bugs), raw_outputs.zip (main study: every model answer, team transcripts,
+         usage logs and inputs), raw_outputs_extension.zip (extension: 812-bug answer key, gpt-oss hard bugs,
+         the 100-bug sample, all runs with gpt-oss / mixed team / critic replay, inputs of the 100 bugs)
+results/ analysis reports and figures
 ```
 
 | File | What it does |
@@ -178,25 +184,41 @@ results/ analysis_report.md (all tables and tests), extra_analyses.md, error_ana
 | `cell16_sa_samefiles.py` | control: single agent given exactly the files the team chose |
 | `cell17_error_excerpts.py` | transcript excerpts for the error analysis |
 | `cell18_extra_analyses.py` | "named but lost" analysis, funnel and accuracy-vs-cost figures |
-| `cell19_clue_analysis_and_export.py` | does the test name / test code / stack trace name the faulty method? + export of raw outputs |
+| `cell19_clue_analysis_and_export.py` | does the test / stack trace name the faulty method? + export of raw outputs |
 | `cell20_control_reruns.py` | two repeated no-code runs: stability of the hard-bug filter |
 | `cell21_ochiai.py` | SBFL Ochiai baseline from the published GZoltar coverage data (27 of the 51 bugs) |
-| `cell22_robustness.py` | strict 37-bug set, "found in >= 1 run", rank 4-5 check (reads `results/analysis_report.md`, runs anywhere) |
+| `cell22_robustness.py` | strict 37-bug set, "found in >= 1 run", rank 4-5 check, project clustering |
+| `cell23_trust_and_critic.py` | agreement between runs as a trust signal; was the Critic heard; hybrid with Ochiai |
+| `cell25_critic_replay.py` | debate of team run 1 replayed with a gpt-oss-120b Critic |
+| `cell26_other_models_setup.py` | router: `call_model` also reaches Vertex AI MaaS models (gpt-oss-120b) |
+| `cell27_control_other_models.py` | no-code control with gpt-oss-120b on the 268 bugs |
+| `cell28_sa_other_model.py` / `cell29_team_other_model.py` | Cell 13 / Cell 14 unchanged, with gpt-oss-120b |
+| `cell30_mixed_team.py` | mixed team: one model per role |
+| `cell31_extend_pool.py` | build all 812 usable Defects4J bugs (same rules as Cell 11) |
+| `cell32_control_ext_gptoss.py` | no-code control with gpt-oss on all 812 bugs -> 412 hard bugs |
+| `cell33_sample_gptoss.py` | pre-registered random sample of 100 new hard bugs; SA x3 and team x3 (Cell 13/14 code embedded unchanged) |
+| `cell34_cross_model_analysis.py` | cross-model analysis (main table, paired tests, funnel, critic, cost, clue split) |
+| `cell35_replication_analysis.py` | the same analysis for the 100-bug replication, with project clustering |
+| `cell36_samefiles_ext_gptoss.py` | SA-sameFiles with gpt-oss on the 100 new bugs (Cell 16 code embedded unchanged) |
+| `cell37_validation_checks.py` | answer key vs Defects4J modified classes; stage-by-stage candidate recall; effect of re-runs |
+| `cell38_export_extension.py` | export of the extension data (`data/raw_outputs_extension.zip`) |
 
-Run names: team run 1 is stored as `ma_run` (without the 1), runs 2 and 3 as `ma_run2` and `ma_run3`; the
-single-agent runs are `hard_run1..3` and the SA-sameFiles runs `same_ma_run1..3` (paired with `ma_run`, `ma_run2`, `ma_run3`).
+Run names: Gemini team run 1 is stored as `ma_run` (without the 1), runs 2 and 3 as `ma_run2`, `ma_run3`; Gemini SA
+runs `hard_run1..3`, SA-sameFiles `same_ma_run1..3`; gpt-oss on the 51 bugs `gptoss_sa_run1`, `gptoss_ma_run1`; mixed
+team `mixed_ma_run1`; critic replay `critic_replay_gpt_oss_120b`; 100-bug replication `ext_gptoss_sa_run1..3`,
+`ext_gptoss_ma_run1..3`, `same_ext_gptoss_run1..3`. (Cell 24, a planned "exactly five answers" variant, was not run.)
 
 ## How to reproduce
 
-1. Create a Google Cloud project with Vertex AI enabled and put its id in `PROJECT_ID` (Cell 1).
-2. In Colab, install the client: `!pip -q install google-genai==2.12.1 javalang scipy pandas matplotlib`.
-3. Run Cells 1-4, then the cells in the table above in order. Every model cell is resumable: after a Colab reset,
-   run Cell 1 and Cell 4 again and re-run the same cell. All files are written to `MyDrive/thesis` in Google Drive.
+1. Create a Google Cloud project with Vertex AI enabled and put its id in `PROJECT_ID` (Cell 1). For gpt-oss, enable
+   the `openai/gpt-oss-120b-maas` model in Vertex AI Model Garden.
+2. In Colab, install the client: `!pip -q install google-genai==2.12.1 openai javalang scipy pandas matplotlib`.
+3. Run Cells 1-4 (and Cell 26 for gpt-oss), then the cells in the table above in order. Every model cell is
+   resumable: after a Colab reset, run Cell 1, Cell 4 (and Cell 26) again and re-run the same cell.
 
-Results will not be identical (temperature 1.0, model updates), which is why every configuration was run 3 times.
-All analyses (Cells 15, 17, 18, 19) can be repeated **without any model calls** from `data/raw_outputs.zip`:
-unzip it into `MyDrive/thesis/` (it contains `results_L2/` and `inputs/`) together with `data/ground_truth_all.csv`
-and `data/hard_bugs.csv`. Cell 15's subgroup part also needs the code snapshots (rebuild them with Cells 2, 3 and 11).
+Results will not be identical (temperature 1.0, model updates), which is why main configurations were run 3 times.
+All analyses can be repeated **without any model calls** from `data/raw_outputs.zip` and
+`data/raw_outputs_extension.zip`: unzip both into `MyDrive/thesis/` together with the CSV files in `data/`.
 
 ## Citation
 
